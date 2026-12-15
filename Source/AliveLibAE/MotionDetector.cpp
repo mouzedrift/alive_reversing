@@ -163,7 +163,7 @@ MotionDetector* MotionDetector::ctor_4683B0(Path_MotionDetector* pTlv, s32 tlvIn
     field_174_speed = FP_FromInteger(2);
 
     FP rangeX = FP_FromInteger(75);
-    if (pOwner->Type() == AETypes::eGreeter_64 && static_cast<Greeter*>(pOwner)->insaneGreeter)
+    if (pOwner->Type() == AETypes::eGreeter_64 && static_cast<Greeter*>(pOwner)->mInsaneGreeter)
     {
         rangeX = FP_FromInteger(250);
         field_174_speed = FP_FromInteger(80);
@@ -463,7 +463,7 @@ void MotionDetector::vUpdate_468A90()
             FP rangeX = FP_FromInteger(75);
             if (pOwner->Type() == AETypes::eGreeter_64)
             {
-                if (static_cast<Greeter*>(pOwner)->insaneGreeter)
+                if (static_cast<Greeter*>(pOwner)->mInsaneGreeter)
                 {
                     rangeX = FP_FromInteger(250);
                     field_174_speed = FP_FromInteger(80);

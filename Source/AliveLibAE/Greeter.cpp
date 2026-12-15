@@ -21,7 +21,7 @@
 
 void Greeter::SetInsane(bool insane)
 {
-    insaneGreeter = insane;
+    mInsaneGreeter = insane;
     if (insane)
     {
         SetRGB(200, 127, 127);
@@ -46,14 +46,7 @@ EXPORT Greeter* Greeter::ctor_4465B0(Path_Greeter* pTlv, s32 tlvInfo)
     u8** ppRes = Add_Resource_4DC130(ResourceManager::Resource_Animation, rec.mResourceId);
     Animation_Init_424E10(rec.mFrameTableOffset, rec.mMaxW, rec.mMaxH, ppRes, 1, 1);
 
-    if (gMap_5C3030.field_0_current_level == LevelIds::eFeeCoDepot_Ender_12 && gMap_5C3030.field_2_current_path == 11 && SwitchStates_Get_466020(22))
-    {
-        SetInsane(true);
-    }
-    else
-    {
-        SetInsane(false);
-    }
+    SetInsane(pTlv->field_12_motion_detector_speed == 666);
 
     field_DC_bApplyShadows |= 2u;
 
