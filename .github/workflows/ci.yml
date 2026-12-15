@@ -18,7 +18,7 @@ jobs:
             name: Windows32
           - os: windows-2022
             name: Windows64
-          - os: ubuntu-26.04
+          - os: ubuntu-22.04
             name: Linux
     #      - os: macos-latest-large
     #        name: macOS
@@ -69,7 +69,7 @@ jobs:
       if: matrix.name == 'Linux'
       run: |
         sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libgl-dev libglx-dev libopengl-dev libglu1-mesa-dev libx11-dev libxext-dev
+        sudo apt-get install -y libsdl2-dev
 
     - name: 'Linux: Build'
       if: matrix.name == 'Linux'
