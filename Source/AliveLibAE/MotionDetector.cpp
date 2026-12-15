@@ -163,7 +163,7 @@ MotionDetector* MotionDetector::ctor_4683B0(Path_MotionDetector* pTlv, s32 tlvIn
     field_174_speed = FP_FromInteger(2);
 
     FP rangeX = FP_FromInteger(75);
-    if (pOwner->Type() == AETypes::eGreeter_64 && static_cast<Greeter*>(pOwner)->insaneGreeter)
+    if (pOwner->Type() == AETypes::eGreeter_64 && static_cast<Greeter*>(pOwner)->mInsaneGreeter)
     {
         rangeX = FP_FromInteger(250);
         field_174_speed = FP_FromInteger(80);
@@ -461,10 +461,19 @@ void MotionDetector::vUpdate_468A90()
             pLaser->field_B8_xpos += pOwner->field_C4_velx;
 
             FP rangeX = FP_FromInteger(75);
-            if (pOwner->Type() == AETypes::eGreeter_64 && static_cast<Greeter*>(pOwner)->insaneGreeter)
+            if (pOwner->Type() == AETypes::eGreeter_64)
             {
-                rangeX = FP_FromInteger(250);
-                laserPauseTime = 1;
+                if (static_cast<Greeter*>(pOwner)->mInsaneGreeter)
+                {
+                    rangeX = FP_FromInteger(250);
+                    field_174_speed = FP_FromInteger(80);
+                    laserPauseTime = 1;
+                }
+                else
+                {
+                    rangeX = FP_FromInteger(75);
+                    field_174_speed = FP_FromInteger(2);
+                }
             }
 
             field_114_x1_fp = pOwner->field_B8_xpos - (field_CC_sprite_scale * rangeX);

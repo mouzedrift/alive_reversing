@@ -123,7 +123,7 @@ public:
     GreeterBrainStates field_13C_brain_state;
     s16 field_13E_targetOnLeft;
     s16 field_140_targetOnRight;
-    bool insaneGreeter = false;
+    bool mInsaneGreeter = false;
 
 private:
     s16 field_142_padding;
