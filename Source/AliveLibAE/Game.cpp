@@ -116,7 +116,7 @@ EXPORT void CC Init_GameStates_43BF40()
     gbDrawMeterCountDown_5C1BF8 = FALSE;
     gTotalMeterBars_5C1BFA = 0;
 
-    gAbeBulletProof_5C1BDA = 0;
+    gAbeInvincible_5C1BDA = false;
 
     SwitchStates_SetRange_465FA0(2u, 255u);
 }
@@ -545,6 +545,12 @@ EXPORT void CC Game_Run_466D40()
     }
 
     Game_Init_LoadingIcon_482CD0();
+
+    #ifdef __linux__ 
+        mkdir("saves",  S_IRUSR | S_IWUSR | S_IXUSR);
+    #else
+        mkdir("saves");
+    #endif
 
     // Main loop start
     Game_Loop_467230();

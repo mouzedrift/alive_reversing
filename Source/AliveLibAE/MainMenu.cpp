@@ -637,6 +637,7 @@ MainMenuController* MainMenuController::ctor_4CE9A0(Path_TLV* /*pTlv*/, TlvItemI
         field_20_animation.Set_Animation_Data_409C80(abeIdleRec.mFrameTableOffset, field_F4_resources.field_0_resources[MenuResIds::eAbeSpeak2]);
         Load_Anim_Pal_4D06A0(&field_20_animation);
     }
+
     return this;
 }
 
@@ -1719,12 +1720,12 @@ MainMenuNextCam MainMenuController::Page_Front_Update_4D0720(u32 input)
     }
 
     // Go to loading a demo screen if no input after time out, after one demo plays the next time out is lower if input isn't pressed
-    if (field_1F8_page_timeout > (bLongerTimeoutToNextDemo_5C1B9A ? 300 : 1500))
-    {
-        bLongerTimeoutToNextDemo_5C1B9A = 1;
-        field_1FC_button_index = 0;
-        return MainMenuNextCam(MainMenuCams::eDemoIsLoading_ShaddapCam, NO_SELECTABLE_BUTTONS);
-    }
+    //if (field_1F8_page_timeout > (bLongerTimeoutToNextDemo_5C1B9A ? 300 : 1500))
+    //{
+    //    bLongerTimeoutToNextDemo_5C1B9A = 1;
+    //    field_1FC_button_index = 0;
+    //    return MainMenuNextCam(MainMenuCams::eDemoIsLoading_ShaddapCam, NO_SELECTABLE_BUTTONS);
+    //}
 
     // Enter pressed on selected menu item?
     if (input & InputCommands::Enum::eUnPause_OrConfirm)
@@ -2403,7 +2404,8 @@ EXPORT MainMenuNextCam MainMenuController::tLoadGame_Input_4D3EF0(u32 input)
 
         // Load selected save
         char_type filename[40] = {};
-        strcpy(filename, sSaveFileRecords_BB31D8[sSavedGameToLoadIdx_BB43FC].field_0_fileName);
+        strcpy(filename, "saves/");
+        strcat(filename, sSaveFileRecords_BB31D8[sSavedGameToLoadIdx_BB43FC].field_0_fileName);
         strcat(filename, ".sav");
 
         std::string strPath = FS::GetPrefPath() + filename;
@@ -3028,6 +3030,14 @@ void MainMenuController::HandleMainMenuUpdate()
     }
 
     MainMenuPage* pPage = &sMainMenuPages_561960[field_214_page_index];
+    #ifdef _DEBUG
+    static u32 calls = 0;
+    if (calls < 2)
+    {
+        pPage = &sMainMenuPages_561960[13];
+        calls++;
+    }
+    #endif
 
     const auto currentCamId = pPage->field_0_cam_id;
     if (sInputObject_5BD4E0.field_0_pads[0].field_0_pressed && currentCamId != MainMenuCams::eGameBootCopyrightSplashCam && currentCamId != MainMenuCams::eUnknown20Cam && currentCamId != MainMenuCams::eControllerSelectionCam)

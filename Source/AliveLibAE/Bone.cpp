@@ -14,7 +14,7 @@
 #include "Particle.hpp"
 #include "Grid.hpp"
 
-Bone* Bone::ctor_4112C0(FP xpos, FP ypos, s16 countId)
+Bone* Bone::ctor_4112C0(FP xpos, FP ypos, s32 countId)
 {
     ctor_408240(0);
     field_11A_bDead = 0;
@@ -105,7 +105,7 @@ s32 Bone::VGetSaveState(u8* pSaveBuffer)
     return vGetSaveState_412ED0(reinterpret_cast<Bone_SaveState*>(pSaveBuffer));
 }
 
-s16 Bone::VGetCount_448080()
+s32 Bone::VGetCount_448080()
 {
     return vGetCount_412500();
 }
@@ -609,7 +609,7 @@ void Bone::vUpdate_411BC0()
     }
 }
 
-s16 Bone::vGetCount_412500()
+s32 Bone::vGetCount_412500()
 {
     if (field_11C_state == BoneStates::eOnGround_3 && field_118_count == 0)
     {
@@ -774,13 +774,30 @@ void BoneBag::vUpdate_412880()
         field_20_animation.field_E_frame_change_counter = Math_RandomRange_496AB0(2, 10);
     }
 
-    PSX_RECT bPlayerRect = {};
-    sActiveHero_5C1B68->vGetBoundingRect_424FD0(&bPlayerRect, 1);
+    PSX_RECT otherRect = {};
+
+    for (s16 i = 0; i < gBaseAliveGameObjects_5C1B7C->Size(); i++)
+    {
+        auto pObj = gBaseAliveGameObjects_5C1B7C->ItemAt(i);
+        if (!pObj)
+        {
+            break;
+        }
+
+        if (pObj->Type() == AETypes::eAbe_69 ||
+            pObj->Type() == AETypes::eSlig_125 ||
+            pObj->Type() == AETypes::eScrab_112 ||
+            pObj->Type() == AETypes::eGreeter_64 ||
+            pObj->Type() == AETypes::eFlyingSlig_54)
+        {
+            pObj->vGetBoundingRect_424FD0(&otherRect, 1);
+        }
+    }
 
     PSX_RECT bRect = {};
     vGetBoundingRect_424FD0(&bRect, 1);
 
-    if (bRect.x <= bPlayerRect.w && bRect.w >= bPlayerRect.x && bRect.h >= bPlayerRect.y && bRect.y <= bPlayerRect.h && field_CC_sprite_scale == sActiveHero_5C1B68->field_CC_sprite_scale)
+    if (bRect.x <= otherRect.w && bRect.w >= otherRect.x && bRect.h >= otherRect.y && bRect.y <= otherRect.h && field_CC_sprite_scale == sActiveHero_5C1B68->field_CC_sprite_scale)
     {
         if (gpThrowableArray_5D1E2C)
         {

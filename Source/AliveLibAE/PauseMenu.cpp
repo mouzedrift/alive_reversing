@@ -18,6 +18,7 @@
 #include "Sys.hpp"
 #include "PathDataExtensions.hpp"
 #include "GameAutoPlayer.hpp"
+#include "Gibs.hpp"
 
 ALIVE_VAR(1, 0x5ca4d8, s8, sQuicksave_SaveNextFrame_5CA4D8, 0);
 ALIVE_VAR(1, 0x5ca4d9, s8, sQuicksave_LoadNextFrame_5CA4D9, 0);
@@ -60,9 +61,9 @@ PauseMenuPageEntry PauseMenu__PageEntryList_Main_55E1C8[11] = {
     {2, 184, 92, 0, "controls", 128u, 16u, 255u, 1u},
 #endif
     {2, 184, 114, 0, "status", 128u, 16u, 255u, 1u},
-    {2, 184, 136, 0, "save", 128u, 16u, 255u, 1u},
+    {2, 184, 136, 0, "save (at last checkpoint)", 128u, 16u, 255u, 1u},
     {2, 184, 158, 0, "load", 128u, 16u, 255u, 1u},
-    {2, 184, 180, 0, "restart path", 128u, 16u, 255u, 1u},
+    {2, 184, 180, 0, "restart from checkpoint", 128u, 16u, 255u, 1u},
     {2, 184, 202, 0, "quit", 128u, 16u, 255u, 1u},
     {1, 184, 16, 0, "paused", 128u, 16u, 255u, 1u},
     {1, 280, 16, 0, sScreenStringBuffer_5C92F0, 128u, 16u, 255u, 0u},
@@ -201,7 +202,7 @@ PauseMenuPageEntry PauseMenu__PageEntryList_Load_55e3a0[9] = {
     {1, 184, 105, 0, "", 128, 16, 255, Centre},
     {1, 184, 130, 0, "", 128, 16, 255, Centre},
     {1, 184, 188, 0, "", 128, 16, 255, Centre},
-    {1, 184, 213, 0, "Esc  Cancel        F6  Load QuikSave", 128, 16, 255, Centre},
+    {1, 184, 213, 0, "Esc  Cancel", 128, 16, 255, Centre},
     {1, 0, 0, 0, nullptr, 0u, 0u, 0u, 0u}};
 
 
@@ -1062,10 +1063,14 @@ void PauseMenu::Page_Main_Update_4903E0()
                 return;
 
             case MainPages::ePage_QuickSave_1:
-                word12C_flags &= ~1u;
-                SFX_Play_46FBA0(SoundEffect::PossessEffect_17, 40, 2400);
-                GetSoundAPI().SND_Restart();
-                Quicksave_4C90D0();
+                if (gRemainingQuicksaves > 0)
+                {
+                    word12C_flags &= ~1u;
+                    SFX_Play_46FBA0(SoundEffect::PossessEffect_17, 40, 2400);
+                    GetSoundAPI().SND_Restart();
+                    Quicksave_4C90D0();
+                }
+
                 return;
 
             case MainPages::ePage_Controls_2:
@@ -1092,7 +1097,7 @@ void PauseMenu::Page_Main_Update_4903E0()
                 field_13E_unused = -1;
                 word12C_flags |= 0x400;
                 field_13A_unused = 0;
-                Quicksave_4C90D0();
+                //Quicksave_4C90D0();
                 // Set the default save name to be the current level/path/camera
                 Path_Format_CameraName_460FB0(
                     sSaveString_5C931C,
@@ -1124,7 +1129,12 @@ void PauseMenu::Page_Main_Update_4903E0()
                 return;
 
             case MainPages::ePage_RestartPath_6:
-                RestartPath();
+                sActiveQuicksaveData_BAF7F8 = gLastCheckpointSave;
+                Quicksave_LoadActive_4C9170();
+                word12C_flags &= ~1;
+                SFX_Play_46FBA0(SoundEffect::PossessEffect_17, 40, 3400);
+                GetSoundAPI().SND_Restart();
+                //RestartPath();
                 return;
 
             case MainPages::ePage_Quit_7:
@@ -1206,15 +1216,17 @@ void PauseMenu::Page_Save_Update_491210()
     char_type savFileName[40] = {};
     if (field_13C_save_state == SaveState::DoSave_4)
     {
-        strcpy(savFileName, sSaveString_5C931C);
+        strcpy(savFileName, "saves/");
+        strcat(savFileName, sSaveString_5C931C);
         strcat(savFileName, ".sav");
         if (access_impl(savFileName, 4) || bWriteSaveFile_5C937C) // check file is writable
         {
+            //Quicksave_4C90D0();
             bWriteSaveFile_5C937C = false;
             FILE* hFile = fopen(savFileName, "wb");
             if (hFile)
             {
-                fwrite(&sActiveQuicksaveData_BAF7F8, sizeof(Quicksave), 1u, hFile);
+                fwrite(&gLastCheckpointSave, sizeof(Quicksave), 1u, hFile);
                 fclose(hFile);
                 sSavedGameToLoadIdx_BB43FC = 0;
             }
@@ -1472,7 +1484,8 @@ void PauseMenu::Page_Load_Update_490D50()
 
         if (sTotalSaveFilesCount_BB43E0)
         {
-            strcpy(saveFileName, sSaveFileRecords_BB31D8[sSavedGameToLoadIdx_BB43FC].field_0_fileName);
+            strcpy(saveFileName, "saves/");
+            strcat(saveFileName, sSaveFileRecords_BB31D8[sSavedGameToLoadIdx_BB43FC].field_0_fileName);
             strcat(saveFileName, ".sav");
             FILE* hFile = ae_fopen_520C64(saveFileName, "rb");
             if (hFile)
@@ -1550,6 +1563,25 @@ EXPORT u16 CC sub_4A2B70()
     NOT_IMPLEMENTED();
     return 1;
 }
+static char_type sQuiksaveTextBuffer[32];
+
+static bool IsInNecrumTombPuzzle()
+{
+    if (gMap_5C3030.field_0_current_level == LevelIds::eNecrum_2 && gMap_5C3030.field_2_current_path == 3)
+    {
+        static s16 tombPuzzleCams[] = {9, 10, 21, 0, 22, 23, 12, 28, 13, 27, 14, 26, 15, 25};
+        for (s16 i = 0; i < ALIVE_COUNTOF(tombPuzzleCams); i++)
+        {
+            s16 cam = tombPuzzleCams[i];
+            if (gMap_5C3030.field_4_current_camera == cam)
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
 
 void PauseMenu::Update_48FD80()
 {
@@ -1583,7 +1615,46 @@ void PauseMenu::Update_48FD80()
             {
                 if (sQuicksave_SaveNextFrame_5CA4D8)
                 {
-                    Quicksave_4C90D0();
+                    if (Quicksave_4C90D0())
+                    {
+                        char_type targetSaveName[100] = {};
+                        for (u32 i = 1; i <= 3; i++)
+                        {
+                            char_type saveName[100] = {};
+
+                            strcpy(saveName, "saves/");
+                            strcat(saveName, "quicksave ");
+                            strcat(saveName, std::to_string(i).c_str());
+                            strcat(saveName, ".sav");
+
+                            // check the file doesn't exist
+                            if (access_impl(saveName, 0) == -1)
+                            {
+                                strcpy(targetSaveName, saveName);
+                                break;
+                            }
+                            else if (i == 3)
+                            {
+                                sprintf(targetSaveName, "saves/quicksave %d.sav", mLastQuicksaveIdx++);
+
+                                // wrap around
+                                if (mLastQuicksaveIdx > 3)
+                                {
+                                    mLastQuicksaveIdx = 1; 
+                                }
+                            }
+                            
+                        }
+
+                        FILE* hFile = fopen(targetSaveName, "wb");
+                        if (hFile)
+                        {
+                            fwrite(&sActiveQuicksaveData_BAF7F8, sizeof(Quicksave), 1u, hFile);
+                            fclose(hFile);
+                            sSavedGameToLoadIdx_BB43FC = 0;
+                        }
+                    }
+
                     pHero = sActiveHero_5C1B68;
                     pControlledChar = sControlledCharacter_5C1B8C;
                     sQuicksave_SaveNextFrame_5CA4D8 = 0;
@@ -1638,11 +1709,12 @@ void PauseMenu::Update_48FD80()
                 word12C_flags = (word12C_flags & ~8) | 1;
                 field_12E_selected_glow = 40;
                 field_130_selected_glow_counter = 8;
+
                 Path_Format_CameraName_460FB0(
                     sScreenStringBuffer_5C92F0,
                     gMap_5C3030.field_0_current_level,
                     gMap_5C3030.field_2_current_path,
-                    gMap_5C3030.field_4_current_camera);
+                    IsInNecrumTombPuzzle() ? Math_RandomRange_496AB0(0, 99) : gMap_5C3030.field_4_current_camera);
 
                 // TODO: never read ??
                 //byte_5C92F8 = 0;
@@ -1692,6 +1764,9 @@ void PauseMenu::Update_48FD80()
                 field_158_animation.Load_Pal_40A530(field_158_animation.field_20_ppBlock, pHeader->field_0_clut_offset);
                 sDisableFontFlicker_5C9304 = 1;
                 field_144_active_menu = sPM_Page_Main_5465B0;
+
+                sprintf(sQuiksaveTextBuffer, "quiksave (%d)", gRemainingQuicksaves);
+                PauseMenu__PageEntryList_Main_55E1C8[1].field_8_text = sQuiksaveTextBuffer;
 
                 // Start pause menu update/render loop
                 while (word12C_flags & 1)

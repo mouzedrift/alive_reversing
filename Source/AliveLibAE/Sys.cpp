@@ -11,6 +11,7 @@
 #include "Sound/Midi.hpp"
 #include "PauseMenu.hpp"
 #include "GameAutoPlayer.hpp"
+#include "Abe.hpp"
 
 #if USE_SDL3
     #include <SDL3/SDL.h>
@@ -874,6 +875,21 @@ static void KeyDownEvent(SDL_Scancode scanCode)
 
         Input_SetKeyState_4EDD80(vk, 1);
 
+        #ifdef _DEBUG
+        if (vk == VK_F1)
+        {
+            gAbeInvincible_5C1BDA = !gAbeInvincible_5C1BDA;
+            if (gAbeInvincible_5C1BDA)
+            {
+                LOG_INFO("abe is invincible");
+            }
+            else
+            {
+                LOG_INFO("abe is no longer invincible");
+            }
+        }
+        #endif
+
         if (vk == VK_F5)
         {
             LOG_INFO("Save next frame for " << VK_F5);
@@ -960,7 +976,12 @@ static void QuitEvent(bool isRecordedEvent, bool isRecording)
     }
 
     const MessageBoxButton recordedButtonResult = actuallyQuit ? MessageBoxButton::eYes : MessageBoxButton::eNo;
-    const MessageBoxButton button = isRecordedEvent ? recordedButtonResult : Sys_MessageBox(Sys_GetWindowHandle_4EE180(), "Do you really want to quit?", "R.E.L.I.V.E.", MessageBoxType::eQuestion);
+
+    #ifdef _DEBUG
+        const MessageBoxButton button = isRecordedEvent ? recordedButtonResult : MessageBoxButton::eYes;
+    #else
+        const MessageBoxButton button = isRecordedEvent ? recordedButtonResult : Sys_MessageBox(Sys_GetWindowHandle_4EE180(), "Do you really want to quit?", "R.E.L.I.V.E.", MessageBoxType::eQuestion);
+    #endif
 
     if (isRecording)
     {

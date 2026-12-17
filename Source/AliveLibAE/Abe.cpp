@@ -55,6 +55,8 @@
 #include "TestAnimation.hpp"
 #include "Sys_common.hpp"
 #include "Grid.hpp"
+#include "CheckpointVisualizer.hpp"
+#include "Text.hpp"
 
 using TAbeMotionFunction = decltype(&Abe::Motion_0_Idle_44EEB0);
 
@@ -1246,6 +1248,8 @@ s32 CC Abe::CreateFromSaveState_44D4F0(const u8* pData)
         }
     }
 
+    sActiveHero_5C1B68->mCheckpointTimeout = pSaveState->mCheckpointTimeout;
+
     return sizeof(Abe_SaveState);
 }
 
@@ -1256,6 +1260,15 @@ BaseGameObject* Abe::VDestructor(s32 flags)
 
 void Abe::VUpdate()
 {
+    if (mQuicksaveDeath)
+    {
+        if (sGnFrame_5C1B84 > mTextTimer)
+        {
+            auto pText = ae_new<Text>();
+            pText->ctor_46ADA0("its over", 30, 0);
+            mQuicksaveDeath = false;
+        }
+    }
     Update_449DC0();
 }
 
@@ -1324,12 +1337,12 @@ const FP sAbe_yVel_table_545790[8] = {
     FP_FromInteger(4),
     FP_FromInteger(4)};
 
-ALIVE_VAR(1, 0x5c1bda, s16, gAbeBulletProof_5C1BDA, 0);
+ALIVE_VAR(1, 0x5c1bda, bool, gAbeInvincible_5C1BDA, false);
 
 
 void Abe::Update_449DC0()
 {
-    if (gAbeBulletProof_5C1BDA) // Some flag to reset HP?
+    if (gAbeInvincible_5C1BDA) // Some flag to reset HP?
     {
         field_114_flags.Clear(Flags_114::e114_Bit7_Electrocuted);
         field_10C_health = FP_FromDouble(1.0);
@@ -1383,7 +1396,7 @@ void Abe::Update_449DC0()
         return;
     }
 
-    if (gAbeBulletProof_5C1BDA)
+    if (gAbeInvincible_5C1BDA)
     {
         field_10C_health = FP_FromDouble(1.0);
     }
@@ -1727,7 +1740,43 @@ void Abe::Update_449DC0()
             Quicksave_SaveWorldInfo_4C9310(&sActiveQuicksaveData_BAF7F8.field_244_restart_path_world_info);
             vGetSaveState_457110(reinterpret_cast<u8*>(&sActiveQuicksaveData_BAF7F8.field_284_restart_path_abe_state));
             sActiveQuicksaveData_BAF7F8.field_35C_restart_path_switch_states = sSwitchStates_5C1A28;
-            Quicksave_4C90D0();
+            Quicksave_4C90D0(true);
+            gLastCheckpointSave = sActiveQuicksaveData_BAF7F8;
+
+            char_type camNameBuffer[48] = {};
+            Path_Format_CameraName_460FB0(camNameBuffer, gMap_5C3030.field_0_current_level, gMap_5C3030.field_2_current_path, gMap_5C3030.field_4_current_camera);
+            camNameBuffer[8] = 0;
+
+            char_type targetSaveName[100] = {};
+            for (u32 i = 0;;i++)
+            {
+                char_type saveName[100] = {};
+
+                strcpy(saveName, "saves/");
+                strcat(saveName, "cp ");
+                strcat(saveName, camNameBuffer);
+                strcat(saveName, " ");
+                strcat(saveName, std::to_string(i).c_str());
+                strcat(saveName, ".sav");
+
+                // check the file doesn't exist
+                if (access_impl(saveName, 0) == -1)
+                {
+                    strcpy(targetSaveName, saveName);
+                    break;
+                }
+            }
+
+            if (access_impl(targetSaveName, 4)) // check file is writable
+            {
+                FILE* hFile = fopen(targetSaveName, "wb");
+                if (hFile)
+                {
+                    fwrite(&gLastCheckpointSave, sizeof(Quicksave), 1u, hFile);
+                    fclose(hFile);
+                    sSavedGameToLoadIdx_BB43FC = 0;
+                }
+            }
         }
     }
 }
@@ -1911,6 +1960,7 @@ void Abe::vScreenChanged_44D240()
         {
             field_198_has_evil_fart = 0;
         }
+        mCheckpointTimeout = 0;
     }
 
     if (gMap_5C3030.field_0_current_level != gMap_5C3030.field_A_level && !(field_114_flags.Get(Flags_114::e114_Bit9_RestoredFromQuickSave)))
@@ -2172,11 +2222,18 @@ s32 Abe::vGetSaveState_457110(u8* pSaveBuffer)
 
     pSaveState->field_D6_flags.Set(Abe_SaveState::eD6_Bit1_shadow_at_bottom, field_E0_pShadow->field_14_flags.Get(Shadow::Flags::eBit1_ShadowAtBottom));
 
+    pSaveState->mCheckpointTimeout = mCheckpointTimeout;
+
     return sizeof(Abe_SaveState);
 }
 
 s16 Abe::vTakeDamage_44BB50(BaseGameObject* pFrom)
 {
+    if (gAbeInvincible_5C1BDA)
+    {
+        return 0;
+    }
+
     // Stop chant sound music.
     SND_SEQ_Stop_4CAE60(SeqId::MudokonChant1_10);
 
@@ -2195,7 +2252,7 @@ s16 Abe::vTakeDamage_44BB50(BaseGameObject* pFrom)
         return 0;
     }
 
-    if (gAbeBulletProof_5C1BDA)
+    if (gAbeInvincible_5C1BDA)
     {
         return 0;
     }
@@ -2323,24 +2380,34 @@ s16 Abe::vTakeDamage_44BB50(BaseGameObject* pFrom)
                 field_114_flags.Set(Flags_114::e114_MotionChanged_Bit2);
             }
 
-            // The zap makes Abe drop his stuff everywhere
-            for (s32 i = 0; i < field_1A2_throwable_count; i++)
-            {
-                BaseThrowable* pThrowable = Make_Throwable_49AF30(
-                    field_B8_xpos,
-                    field_BC_ypos - FP_FromInteger(30),
-                    0);
+            // clamp the max objects abe can drop or else we'll run out of object id's
+            //if (field_1A2_throwable_count > 9)
+            //{
+            //    field_1A2_throwable_count = 9;
+            //    if (gpThrowableArray_5D1E2C)
+            //    {
+            //        gpThrowableArray_5D1E2C->field_20_count = 9;
+            //    }
+            //}
 
-                // Random explode time ?
-                const FP rand1 = FP_FromRaw((Math_NextRandom() - 127) << 11); // TODO: Wat?
-                const FP rand2 = (FP_FromDouble(0.03125) * FP_FromRaw(Math_NextRandom())) - FP_FromInteger(2);
-                pThrowable->VThrow_49E460(rand1, rand2);
+            //// The zap makes Abe drop his stuff everywhere
+            //for (s32 i = 0; i < field_1A2_throwable_count; i++)
+            //{
+            //    BaseThrowable* pThrowable = Make_Throwable_49AF30(
+            //        field_B8_xpos,
+            //        field_BC_ypos - FP_FromInteger(30),
+            //        0);
 
-                pThrowable->field_CC_sprite_scale = field_CC_sprite_scale;
-                pThrowable->field_D6_scale = field_D6_scale;
-                pThrowable->VTimeToExplodeRandom_411490(); // Start count down ?
-            }
-            field_1A2_throwable_count = 0;
+            //    // Random explode time ?
+            //    const FP rand1 = FP_FromRaw((Math_NextRandom() - 127) << 11); // TODO: Wat?
+            //    const FP rand2 = (FP_FromDouble(0.03125) * FP_FromRaw(Math_NextRandom())) - FP_FromInteger(2);
+            //    pThrowable->VThrow_49E460(rand1, rand2);
+
+            //    pThrowable->field_CC_sprite_scale = field_CC_sprite_scale;
+            //    pThrowable->field_D6_scale = field_D6_scale;
+            //    pThrowable->VTimeToExplodeRandom_411490(); // Start count down ?
+            //}
+            //field_1A2_throwable_count = 0;
             break;
 
         case AETypes::eRockSpawner_48:
@@ -2635,17 +2702,29 @@ void Abe::vOn_TLV_Collision_44B5D0(Path_TLV* pTlv)
     {
         if (pTlv->field_4_type == TlvTypes::ContinuePoint_0)
         {
-            auto pContinuePoint = static_cast<Path_ContinuePoint*>(pTlv);
-            if (pContinuePoint->field_1_tlv_state == 0)
+            if (!mTouchingCheckpoint && (mCheckpointTimeout == 0 || Expired(mCheckpointTimeout)))
             {
+                auto pContinuePoint = static_cast<Path_ContinuePoint*>(pTlv);
                 if ((pContinuePoint->field_10_scale != Path_ContinuePoint::Scale::eHalf_1 || field_CC_sprite_scale == FP_FromInteger(1)) && (pContinuePoint->field_10_scale != Path_ContinuePoint::Scale::eFull_2 || field_CC_sprite_scale == FP_FromDouble(0.5))
                     && field_10C_health > FP_FromInteger(0) && !(field_114_flags.Get(Flags_114::e114_Bit7_Electrocuted)))
                 {
-                    pContinuePoint->field_1_tlv_state = 1;
                     field_1AE_flags.Set(Flags_1AE::e1AE_Bit2_do_quicksave);
                     field_1B0_save_num = pContinuePoint->field_12_save_file_id;
+
+                    // hack to reuse the field_12_save_file_id property to set the remaining quicksaves
+                    gRemainingQuicksaves = pContinuePoint->field_12_save_file_id;
+                    mCheckpointTimeout = sGnFrame_5C1B84 + 300;
+
+                    auto pIndicator = ae_new<ThrowableTotalIndicator>();
+                    if (pIndicator)
+                    {
+                        pIndicator->ctor_431CB0(field_B8_xpos, field_BC_ypos - FP_FromInteger(70), field_20_animation.field_C_render_layer, field_20_animation.field_14_scale, (s16) gRemainingQuicksaves, TRUE);
+                    }
                 }
             }
+
+            mTouchingCheckpoint = true;
+            return;
         }
         else if (pTlv->field_4_type == TlvTypes::DeathDrop_4)
         {
@@ -2681,7 +2760,36 @@ void Abe::vOn_TLV_Collision_44B5D0(Path_TLV* pTlv)
                 }
             }
         }
+        else if (pTlv->field_4_type == TlvTypes::Mudokon_49 && gMap_5C3030.field_0_current_level == LevelIds::eFeeCoDepot_Ender_12 && gMap_5C3030.field_2_current_path == 11 && gMap_5C3030.field_4_current_camera == 2)
+        {
+            for (s32 i = 0; i < gBaseAliveGameObjects_5C1B7C->Size(); i++)
+            {
+                auto pObj = gBaseAliveGameObjects_5C1B7C->ItemAt(i);
+                if (!pObj)
+                {
+                    break;
+                }
+
+                if (pObj->Type() == AETypes::eMudokon_110 || pObj->Type() == AETypes::eMudokon2_81)
+                {
+                    PSX_RECT mudRect = {};
+                    pObj->vGetBoundingRect_424FD0(&mudRect, 1);
+
+                    PSX_RECT abeRect = {};
+                    vGetBoundingRect_424FD0(&abeRect, 1);
+
+                    if (RectsOverlap(mudRect, abeRect))
+                    {
+                        SetType(AETypes::eMineCar_89);
+                        pObj->VTakeDamage_408730(this);
+                        SetType(AETypes::eAbe_69);
+                    }
+                }
+            }
+        }
     }
+
+    mTouchingCheckpoint = false;
 }
 
 BaseAliveGameObject* Abe::FindObjectToPossess_44B7B0()
@@ -3679,7 +3787,7 @@ void Abe::Motion_3_Fall_459B60()
                 if (field_1AC_flags.Get(Flags_1AC::e1AC_Bit7_land_softly)
                     || (pSoftLanding && field_10C_health > FP_FromInteger(0))                                   // If we are dead soft landing won't save us
                     || ((field_BC_ypos - field_F8_LastLineYPos) < (field_CC_sprite_scale * FP_FromInteger(180)) // Check we didn't fall far enough to be killed
-                        && (field_10C_health > FP_FromInteger(0) || gAbeBulletProof_5C1BDA)))                   //TODO possibly OG bug: those conditions should probably be grouped the following way: ((A || B || C ) && D)
+                        && (field_10C_health > FP_FromInteger(0) || gAbeInvincible_5C1BDA)))                   //TODO possibly OG bug: those conditions should probably be grouped the following way: ((A || B || C ) && D)
                 {
                     field_106_current_motion = eAbeMotions::Motion_16_LandSoft_45A360;
                 }
@@ -6301,7 +6409,7 @@ void Abe::Motion_71_Knockback_455090()
     {
         if (!(field_114_flags.Get(Flags_114::e114_MotionChanged_Bit2)) && (field_100_pCollisionLine || !(field_20_animation.field_4_flags.Get(AnimFlags::eBit3_Render))))
         {
-            if (field_10C_health > FP_FromInteger(0) || gAbeBulletProof_5C1BDA || field_114_flags.Get(Flags_114::e114_Bit7_Electrocuted))
+            if (field_10C_health > FP_FromInteger(0) || gAbeInvincible_5C1BDA || field_114_flags.Get(Flags_114::e114_Bit7_Electrocuted))
             {
                 field_106_current_motion = eAbeMotions::Motion_72_KnockbackGetUp_455340;
             }
@@ -6355,7 +6463,7 @@ void Abe::Motion_74_RollingKnockback_455290()
     {
         if (!(field_114_flags.Get(Flags_114::e114_MotionChanged_Bit2)))
         {
-            if (field_10C_health > FP_FromInteger(0) || gAbeBulletProof_5C1BDA)
+            if (field_10C_health > FP_FromInteger(0) || gAbeInvincible_5C1BDA)
             {
                 field_106_current_motion = eAbeMotions::Motion_72_KnockbackGetUp_455340;
             }
@@ -7267,7 +7375,7 @@ void Abe::Motion_101_KnockForward_455420()
     {
         if (!field_114_flags.Get(Flags_114::e114_MotionChanged_Bit2) && (field_100_pCollisionLine || !field_20_animation.field_4_flags.Get(AnimFlags::eBit3_Render)))
         {
-            if (field_10C_health > FP_FromInteger(0) || gAbeBulletProof_5C1BDA)
+            if (field_10C_health > FP_FromInteger(0) || gAbeInvincible_5C1BDA)
             {
                 field_106_current_motion = eAbeMotions::jMotion_103_KnockForwardGetUp_455380;
             }
@@ -7415,7 +7523,7 @@ void Abe::Motion_109_ZShotRolling_455550()
     Event_Broadcast_422BC0(kEventSuspiciousNoise, this);
     Motion_3_Fall_459B60();
 
-    if (field_106_current_motion != eAbeMotions::Motion_109_ZShotRolling_455550 && !gAbeBulletProof_5C1BDA)
+    if (field_106_current_motion != eAbeMotions::Motion_109_ZShotRolling_455550 && !gAbeInvincible_5C1BDA)
     {
         if (field_110_id != -1)
         {
@@ -7446,7 +7554,7 @@ void Abe::Motion_110_ZShot_455670()
     Event_Broadcast_422BC0(kEventSuspiciousNoise, this);
     Motion_3_Fall_459B60();
 
-    if (field_106_current_motion != eAbeMotions::Motion_110_ZShot_455670 && !gAbeBulletProof_5C1BDA)
+    if (field_106_current_motion != eAbeMotions::Motion_110_ZShot_455670 && !gAbeInvincible_5C1BDA)
     {
         if (field_110_id != -1)
         {
@@ -8505,7 +8613,7 @@ void Abe::PickUpThrowabe_Or_PressBomb_454090(FP fpX, s32 fpY, s32 bStandToCrouch
             case AETypes::eMeat_84:
             case AETypes::eRock_105:
                 field_106_current_motion = eAbeMotions::Motion_111_PickupItem_4564A0;
-                field_1A2_throwable_count += static_cast<s8>(static_cast<BaseThrowable*>(pSlappableOrCollectable)->VGetCount_448080()); // TODO: Check types are correct.
+                field_1A2_throwable_count += static_cast<BaseThrowable*>(pSlappableOrCollectable)->VGetCount_448080();
                 if (!bThrowableIndicatorExists_5C112C)
                 {
                     auto pThrowableIndicator = ae_new<ThrowableTotalIndicator>();

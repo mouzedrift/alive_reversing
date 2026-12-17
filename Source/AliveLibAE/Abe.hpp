@@ -5,7 +5,7 @@
 #include "../AliveLibCommon/BitField.hpp"
 #include "Input.hpp"
 #include "Path.hpp"
-
+#include "QuikSave.hpp"
 
 #define ABE_MOTIONS_ENUM(ENTRY)                      \
     ENTRY(Motion_0_Idle_44EEB0)                      \
@@ -369,7 +369,7 @@ struct Abe_SaveState final
     MudSounds say;
     u32 auto_say_timer;
     u32 ring_pulse_timer;
-    s8 field_6c_rock_bone_count;
+    s32 field_6c_rock_bone_count;
     s8 bShrivel;
     s8 bHaveShrykull;
     s8 bHaveInvisiblity;
@@ -439,8 +439,9 @@ struct Abe_SaveState final
         eD6_Bit1_shadow_at_bottom = 0x1
     };
     BitField16<Flags_D6> field_D6_flags;
+    u32 mCheckpointTimeout;
 };
-ALIVE_ASSERT_SIZEOF_ALWAYS(Abe_SaveState, 216);
+//ALIVE_ASSERT_SIZEOF_ALWAYS(Abe_SaveState, 216);
 
 class Bullet;
 
@@ -704,7 +705,7 @@ public:
     s16 field_19C_to_path;
     s16 field_19E_to_camera;
     s16 field_1A0_door_id;
-    s8 field_1A2_throwable_count;
+    s32 field_1A2_throwable_count;
     s8 field_1A3_throw_direction;
     PortalSubStates field_1A4_portal_sub_state;
     s16 field_1A6_padding;
@@ -742,13 +743,19 @@ public:
 
     s32 field_1B4_padding;
     s32 field_1B8_padding;
+    bool mQuicksaveDeath = false;
+    u32 mTextTimer = 0;
+    Quicksave mCheckpointSave = {};
+    s16 mPrevCheckpointSaveId = 0;
+    bool mTouchingCheckpoint = false;
+    u32 mCheckpointTimeout = 0;
 };
-ALIVE_ASSERT_SIZEOF(Abe, 0x1BC);
+//ALIVE_ASSERT_SIZEOF(Abe, 0x1BC);
 
 ALIVE_VAR_EXTERN(Abe*, sActiveHero_5C1B68);
 ALIVE_VAR_EXTERN(BaseAliveGameObject*, sControlledCharacter_5C1B8C);
 
-ALIVE_VAR_EXTERN(s16, gAbeBulletProof_5C1BDA);
+ALIVE_VAR_EXTERN(bool, gAbeInvincible_5C1BDA);
 
 extern const char_type* const sAbeMotionNames[130];
 
