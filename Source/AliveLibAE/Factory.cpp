@@ -355,7 +355,7 @@ EXPORT void CC Factory_LiftPoint_4D7250(Path_TLV* pTlv, Path*, TlvItemInfoUnion 
         {
             // Find out where to create the lift point
             s16 pointNumber = 1;
-            while (pointNumber < 8)
+            while (pointNumber < 2 * sPath_dword_BB47C0->field_8_cams_on_y) 
             {
                 Path_TLV* pTlvIter = sPath_dword_BB47C0->Get_First_TLV_For_Offsetted_Camera_4DB610(
                     0,

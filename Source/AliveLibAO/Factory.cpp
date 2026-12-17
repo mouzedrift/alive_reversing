@@ -332,7 +332,7 @@ EXPORT void Factory_LiftPoint_4820F0(Path_TLV* pTlv, Map* pMap, TlvItemInfoUnion
         {
             Path_TLV* pTlvIter = nullptr;
             s16 pointNumber = 1;
-            while (pointNumber < 8)
+            while (pointNumber < 2 * gMap_507BA8.field_26_max_cams_y)
             {
                 pTlvIter = gMap_507BA8.Get_First_TLV_For_Offsetted_Camera_4463B0(
                     0,
