@@ -14,16 +14,29 @@ jobs:
   build:
     runs-on: ${{ matrix.os }}
 
+    # Per-job override so each matrix entry builds its own configuration
+    env:
+      CONFIGURATION: ${{ matrix.configuration }}
+
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-2022
             name: Windows32
+            configuration: Debug
+          - os: windows-2022
+            name: Windows32
+            configuration: Release
           - os: windows-2022
             name: Windows64
+            configuration: Debug
+          - os: windows-2022
+            name: Windows64
+            configuration: Release
           - os: ubuntu-26.04
             name: Linux
+            configuration: Debug
     #      - os: macos-latest-large
     #        name: macOS
 
@@ -114,9 +127,19 @@ jobs:
         Copy-Item Source\relive\$env:CONFIGURATION\relive.exe relive_binaries\relive.exe
         Copy-Item Source\AliveDllAE\$env:CONFIGURATION\SDL3.dll relive_binaries\SDL3.dll
         mkdir relive_symbols
-        Copy-Item Source\relive\$env:CONFIGURATION\relive.pdb relive_symbols\relive.pdb
-        Copy-Item Source\AliveDllAE\$env:CONFIGURATION\AliveDllAE.pdb relive_symbols\AliveDllAE.pdb
-        Copy-Item Source\AliveDllAO\$env:CONFIGURATION\AliveDllAO.pdb relive_symbols\AliveDllAO.pdb
+        # Release builds may not produce PDBs, so only copy the ones that exist
+        $pdbs = @(
+          "Source\relive\$env:CONFIGURATION\relive.pdb",
+          "Source\AliveDllAE\$env:CONFIGURATION\AliveDllAE.pdb",
+          "Source\AliveDllAO\$env:CONFIGURATION\AliveDllAO.pdb"
+        )
+        foreach ($pdb in $pdbs) {
+          if (Test-Path $pdb) {
+            Copy-Item $pdb relive_symbols\
+          } else {
+            Write-Host "No PDB found, skipping: $pdb"
+          }
+        }
 
     - name: 'Windows: Upload relive binaries'
       if: runner.os == 'Windows'
@@ -131,6 +154,7 @@ jobs:
       with:
         name: ${{ matrix.name }}-${{ env.CONFIGURATION }}-relive-symbols
         path: build\relive_symbols\
+        if-no-files-found: ignore
 
     - name: 'Linux: Upload relive deb'
       if: matrix.name == 'Linux'
