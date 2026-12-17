@@ -33,8 +33,8 @@ Collisions* Collisions::ctor_40CF30(const CollisionInfo* pCollisionInfo, const u
     field_8_item_count = pCollisionInfo->field_10_num_collision_items;
     field_4_current_item_count = static_cast<u16>(pCollisionInfo->field_10_num_collision_items);
 
-    // Up to 20 dynamic collisions, slam doors, trap doors, lift platforms etc. (Half of AEs)
-    field_C_max_count = pCollisionInfo->field_10_num_collision_items + 20;
+    // Up to 256 dynamic collisions, slam doors, trap doors, lift platforms etc.
+    field_C_max_count = pCollisionInfo->field_10_num_collision_items + 256;
 
     // Allocate memory for collisions array
     field_0_pArray = reinterpret_cast<PathLine*>(ao_new_malloc_447520(field_C_max_count * sizeof(PathLine)));
@@ -68,6 +68,7 @@ PathLine* Collisions::Add_Dynamic_Collision_Line_40C8A0(s16 x1, s16 y1, s16 x2, 
 
     if (!freeItemFound)
     {
+        LOG_WARNING("Out of dynamic collision slots, overwriting the last one");
         idx--;
     }
 
