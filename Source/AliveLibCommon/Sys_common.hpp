@@ -60,6 +60,17 @@ inline std::string BuildAndBitnesString()
 
     std::string kBitness = sizeof(void*) == 4 ? " (32 bit)" : " (64 bit)";
     buildAndBitness += kBitness;
+
+    std::string config;
+    #ifndef NDEBUG
+        config = "[Debug]";
+    #else
+        config = "[Release]";
+    #endif
+
+    buildAndBitness += " ";
+    buildAndBitness += config;
+
     return buildAndBitness;
 }
 

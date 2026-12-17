@@ -237,7 +237,7 @@ static void Main_ParseCommandLineArguments()
             PSX_EMU_Set_screen_mode_499910(2);
         }
         // Force DDCheat
-#if _DEBUG
+#ifndef NDEBUG
         gDDCheatMode_508BF8 = 1;
 #endif
     }

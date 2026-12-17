@@ -11,7 +11,7 @@ EXPORT void CC SwitchStates_SetRange_465FA0(u16 start, u16 end)
 {
     if (start <= end)
     {
-#if _DEBUG
+#ifndef NDEBUG
         LOG_INFO("resetting switch id range " << start << "-" << end << " to 0");
 #endif
 
@@ -21,7 +21,7 @@ EXPORT void CC SwitchStates_SetRange_465FA0(u16 start, u16 end)
 
 EXPORT void CC SwitchStates_Set_465FF0(u16 idx, s8 value)
 {
-#if _DEBUG && 0
+#ifndef NDEBUG && 0
     const char_type* str = value == 1 ? "enabling" : "disabling";
     LOG_INFO(str << " switch id " << idx);
 #endif
