@@ -34,7 +34,7 @@ void Greeter::SetInsane(bool insane)
         mPatrolSpeed = FP_FromInteger(3);
         mChaseSpeed = FP_FromInteger(5);
     }
-
+}
 
 EXPORT Greeter* Greeter::ctor_4465B0(Path_Greeter* pTlv, s32 tlvInfo)
 {
