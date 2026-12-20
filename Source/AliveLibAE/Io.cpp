@@ -590,7 +590,17 @@ EXPORT void IO_EnumerateDirectory(const char_type* fileName, TEnumCallBack cb)
         _findclose(hFind);
     }
 #else
-    DIR* dir(opendir("."));
+    const std::string strFilter(fileName);
+    size_t slashPos = strFilter.find_last_of("/\\");
+    std::string dirName = ".";
+    std::string basePattern = strFilter;
+    if (slashPos != std::string::npos)
+    {
+        dirName = strFilter.substr(0, slashPos + 1);
+        basePattern = strFilter.substr(slashPos + 1);
+    }
+
+    DIR* dir(opendir(dirName.c_str()));
     if (dir)
     {
         dirent* ent = nullptr;
@@ -600,11 +610,10 @@ EXPORT void IO_EnumerateDirectory(const char_type* fileName, TEnumCallBack cb)
             if (ent)
             {
                 const std::string itemName = ent->d_name;
-                const std::string strFilter(fileName);
-                if (WildCardMatcher(itemName, strFilter, true))
+                if (WildCardMatcher(itemName, basePattern, true))
                 {
                     struct stat statbuf;
-                    if (stat((+"./" + itemName).c_str(), &statbuf) == 0)
+                    if (stat((dirName + itemName).c_str(), &statbuf) == 0)
                     {
                         const bool isFile = !S_ISDIR(statbuf.st_mode);
                         if (isFile)
