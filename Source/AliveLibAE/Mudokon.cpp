@@ -6931,8 +6931,8 @@ void Mudokon::M_TurnWheelBegin_57_474C00()
         {
             pWheel->VStartTurning();
             field_158_wheel_id = pWheel->field_8_object_id;
+            field_106_current_motion = eMudMotions::M_TurnWheelLoop_58_474CC0;
         }
-        field_106_current_motion = eMudMotions::M_TurnWheelLoop_58_474CC0;
     }
 }
 
@@ -7246,6 +7246,11 @@ u8** Mudokon::AnimBlockForMotion_474DC0(s16 motion)
     {
         if (!field_10_resources_array.ItemAt(12))
         {
+            field_10_resources_array.SetAt(12, ResourceManager::GetLoadedResource_49C2A0(ResourceManager::Resource_Animation, AEResourceID::kAbeworkResID, TRUE, FALSE));
+        }
+        if (!field_10_resources_array.ItemAt(12))
+        {
+            ResourceManager::LoadResourceFile_49C170("ABEWORK.BAN", nullptr);
             field_10_resources_array.SetAt(12, ResourceManager::GetLoadedResource_49C2A0(ResourceManager::Resource_Animation, AEResourceID::kAbeworkResID, TRUE, FALSE));
         }
         return field_10_resources_array.ItemAt(12);

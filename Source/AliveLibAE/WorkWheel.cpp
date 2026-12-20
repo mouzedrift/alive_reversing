@@ -51,6 +51,11 @@ WorkWheel* WorkWheel::ctor_4E35D0(Path_WorkWheel* pTlv, s32 tlvInfo)
 
     const AnimRecord& rec = AnimRec(AnimId::Work_Wheel_Idle);
     u8** ppRes = Add_Resource_4DC130(ResourceManager::Resource_Animation, rec.mResourceId);
+    if (!ppRes)
+    {
+        ResourceManager::LoadResourceFile_49C170("ABEWORK.BAN", nullptr);
+        ppRes = Add_Resource_4DC130(ResourceManager::Resource_Animation, rec.mResourceId);
+    }
     Animation_Init_424E10(rec.mFrameTableOffset, rec.mMaxW, rec.mMaxH, ppRes, 1, 1);
 
     field_20_animation.field_4_flags.Set(eBit15_bSemiTrans);
@@ -178,11 +183,11 @@ void WorkWheel::vUpdate_4E38E0()
 
         if (!(field_100_on_counter % 10)
             && gMap_5C3030.Is_Point_In_Current_Camera_4810D0(
-                field_C2_lvl_number,
-                field_C0_path_number,
-                field_B8_xpos,
-                field_BC_ypos,
-                0))
+            field_C2_lvl_number,
+            field_C0_path_number,
+            field_B8_xpos,
+            field_BC_ypos,
+            0))
         {
             const s16 randomVol = Math_RandomRange_496AB0(-30, 0);
             SND_SEQ_Play_4CAB10(SeqId::WheelSqueak_19, 1, randomVol + 127, randomVol + 127);
